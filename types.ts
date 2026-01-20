@@ -5,6 +5,9 @@ export interface Child {
   birthDate: string;
   birthPlace: string;
   gender: 'male' | 'female';
+  healthRecordNumber?: string;
+  state?: string;
+  municipality?: string;
 }
 
 export interface GrowthRecord {
