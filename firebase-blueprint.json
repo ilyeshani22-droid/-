@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "Child": {
+      "title": "Child Profile",
+      "description": "Basic information about the child",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "birthDate": { "type": "string", "format": "date" },
+        "birthPlace": { "type": "string" },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "healthRecordNumber": { "type": "string" },
+        "state": { "type": "string" },
+        "municipality": { "type": "string" }
+      },
+      "required": ["id", "name", "birthDate", "birthPlace", "gender"]
+    },
+    "GrowthRecord": {
+      "title": "Growth Record",
+      "description": "Child growth measurements over time",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "ageInMonths": { "type": "number" },
+        "weight": { "type": "number" },
+        "height": { "type": "number" },
+        "headCircumference": { "type": "number" },
+        "bmi": { "type": "number" }
+      },
+      "required": ["date", "ageInMonths", "weight", "height"]
+    },
+    "Vaccination": {
+      "title": "Vaccination",
+      "description": "Record of child vaccinations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "targetAge": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "completed", "overdue"] },
+        "dateAdministered": { "type": "string", "format": "date" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "name", "targetAge", "status", "description"]
+    },
+    "Consultation": {
+      "title": "Medical Consultation",
+      "description": "Logs of medical visits or symptoms",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "doctorName": { "type": "string" },
+        "specialty": { "type": "string" },
+        "reason": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "date", "reason"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Doctor appointments booked by the user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "childId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "status": { "type": "string", "enum": ["confirmed", "pending", "cancelled"] }
+      },
+      "required": ["id", "doctorId", "childId", "date", "time", "status"]
+    },
+    "PharmacyProduct": {
+      "title": "Pharmacy Product",
+      "description": "Products available in linked pharmacies",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "brand": { "type": "string" },
+        "price": { "type": "number" },
+        "image": { "type": "string" },
+        "category": { "type": "string" }
+      },
+      "required": ["id", "name", "brand", "price"]
+    },
+    "PartnerDoctor": {
+      "title": "Partner Doctor",
+      "description": "Doctors available for booking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "specialty": { "type": "string" },
+        "clinic": { "type": "string" },
+        "rating": { "type": "number" },
+        "image": { "type": "string" },
+        "location": { "type": "string" }
+      },
+      "required": ["id", "name", "specialty", "clinic"]
+    },
+    "MedicalFacility": {
+      "title": "Medical Facility",
+      "description": "Hospitals and clinics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["hospital", "clinic"] },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "rating": { "type": "number" }
+      },
+      "required": ["id", "name", "type"]
+    },
+    "AwarenessCampaign": {
+      "title": "Awareness Campaign",
+      "description": "Public health awareness campaigns",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "date": { "type": "string" },
+        "type": { "type": "string", "enum": ["vaccination", "nutrition", "safety"] }
+      },
+      "required": ["id", "title", "content", "date", "type"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "Child",
+      "description": "Child profile document owned by a user"
+    },
+    "/users/{userId}/growth/{recordId}": {
+      "schema": "GrowthRecord",
+      "description": "Growth records for the child"
+    },
+    "/users/{userId}/vaccinations/{vacId}": {
+      "schema": "Vaccination",
+      "description": "Vaccination records for the child"
+    },
+    "/users/{userId}/consultations/{consId}": {
+      "schema": "Consultation",
+      "description": "Consultation logs and symptoms"
+    },
+    "/users/{userId}/appointments/{appId}": {
+      "schema": "Appointment",
+      "description": "User appointments"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "AwarenessCampaign",
+      "description": "Global health campaigns"
+    },
+    "/pharmacy/{productId}": {
+      "schema": "PharmacyProduct",
+      "description": "Pharmacy inventory"
+    },
+    "/doctors/{doctorId}": {
+      "schema": "PartnerDoctor",
+      "description": "Partner doctors"
+    },
+    "/facilities/{facilityId}": {
+      "schema": "MedicalFacility",
+      "description": "Medical facilities"
+    }
+  }
+}

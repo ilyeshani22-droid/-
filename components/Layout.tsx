@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Baby, Syringe, MessageSquareMore, History, User } from 'lucide-react';
+import { LayoutDashboard, Baby, Syringe, MessageSquareMore, History, User, ShoppingBag } from 'lucide-react';
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
@@ -9,7 +9,8 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navItems = [
     { name: 'الرئيسية', icon: LayoutDashboard, path: '/' },
     { name: 'متابعة النمو', icon: Baby, path: '/growth' },
-    { name: 'التطعيمات', icon: Syringe, path: '/vaccinations' },
+    { name: 'التطوير والخدمات', icon: ShoppingBag, path: '/services' },
+    { name: 'التطيعمات', icon: Syringe, path: '/vaccinations' },
     { name: 'المساعد الذكي', icon: MessageSquareMore, path: '/assistant' },
     { name: 'السجل الطبي', icon: History, path: '/history' },
   ];

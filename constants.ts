@@ -10,15 +10,19 @@ export const ALGERIAN_VACCINATION_SCHEDULE: Vaccination[] = [
   { id: '6', name: 'MMR 2 + DTP Booster', targetAge: 18, status: 'pending', description: 'الجرعة الثانية والمدعمة' }
 ];
 
-// Simplified WHO growth reference (50th percentile) for Boys 0-24 months
+// WHO growth reference (Median and SD) for Boys 0-24 months
 export const WHO_GROWTH_REFERENCE_WEIGHT = [
-  { month: 0, weight: 3.3 }, { month: 2, weight: 5.6 }, { month: 4, weight: 7.0 },
-  { month: 6, weight: 7.9 }, { month: 9, weight: 8.9 }, { month: 12, weight: 9.6 },
-  { month: 15, weight: 10.3 }, { month: 18, weight: 10.9 }, { month: 24, weight: 12.2 }
+  { month: 0, weight: 3.3, sd: 0.43 }, { month: 2, weight: 5.6, sd: 0.64 }, 
+  { month: 4, weight: 7.0, sd: 0.78 }, { month: 6, weight: 7.9, sd: 0.87 }, 
+  { month: 9, weight: 8.9, sd: 0.98 }, { month: 12, weight: 9.6, sd: 1.08 },
+  { month: 15, weight: 10.3, sd: 1.16 }, { month: 18, weight: 10.9, sd: 1.24 }, 
+  { month: 24, weight: 12.2, sd: 1.46 }
 ];
 
 export const WHO_GROWTH_REFERENCE_HEIGHT = [
-  { month: 0, height: 49.9 }, { month: 2, height: 58.4 }, { month: 4, height: 63.9 },
-  { month: 6, height: 67.6 }, { month: 9, height: 72.0 }, { month: 12, height: 75.7 },
-  { month: 15, height: 79.1 }, { month: 18, height: 82.3 }, { month: 24, height: 87.8 }
+  { month: 0, height: 49.9, sd: 1.89 }, { month: 2, height: 58.4, sd: 2.18 }, 
+  { month: 4, height: 63.9, sd: 2.34 }, { month: 6, height: 67.6, sd: 2.44 }, 
+  { month: 9, height: 72.0, sd: 2.59 }, { month: 12, height: 75.7, sd: 2.73 },
+  { month: 15, height: 79.1, sd: 2.86 }, { month: 18, height: 82.3, sd: 2.99 }, 
+  { month: 24, height: 87.8, sd: 3.25 }
 ];

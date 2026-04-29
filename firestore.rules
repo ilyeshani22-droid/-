@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'ilyeshani22@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Entity Validations ---
+
+    function isValidChild(data) {
+      return data.keys().hasAll(['id', 'name', 'birthDate', 'birthPlace', 'gender']) &&
+             data.keys().size() <= 8 &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.birthDate is string && // Simplified, could use regex for date
+             data.birthPlace is string && data.birthPlace.size() <= 200 &&
+             data.gender in ['male', 'female'];
+    }
+
+    function isValidGrowth(data) {
+      return data.keys().hasAll(['date', 'ageInMonths', 'weight', 'height', 'bmi']) &&
+             data.weight is number && data.weight > 0 && data.weight < 200 &&
+             data.height is number && data.height > 0 && data.height < 300 &&
+             (data.get('updatedAt', request.time) == request.time);
+    }
+
+    function isValidVaccination(data) {
+      return data.keys().hasAll(['id', 'name', 'targetAge', 'status', 'description']) &&
+             data.status in ['pending', 'completed', 'overdue'];
+    }
+
+    function isValidConsultation(data) {
+      return data.keys().hasAll(['date', 'reason', 'doctorName', 'specialty', 'notes']) &&
+             data.reason is string && data.reason.size() <= 1000;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['doctorId', 'doctorName', 'clinic', 'date', 'time', 'status']) &&
+             data.status in ['confirmed', 'pending', 'cancelled'];
+    }
+
+    // --- Routes ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidChild(incoming());
+      allow update: if isOwner(userId) && isValidChild(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'birthDate', 'birthPlace', 'gender', 'healthRecordNumber', 'state', 'municipality', 'updatedAt'])
+      );
+
+      match /growth/{recordId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidGrowth(incoming());
+        allow update: if isOwner(userId) && isValidGrowth(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['weight', 'height', 'headCircumference', 'bmi', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId);
+      }
+
+      match /vaccinations/{vacId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidVaccination(incoming());
+        allow update: if isOwner(userId) && isValidVaccination(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dateAdministered', 'updatedAt'])
+        );
+      }
+
+      match /consultations/{consId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidConsultation(incoming());
+        allow update: if isOwner(userId) && isValidConsultation(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'notes', 'doctorName', 'specialty', 'date', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId);
+      }
+
+      match /appointments/{appId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidAppointment(incoming());
+        allow update: if isOwner(userId) && isValidAppointment(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'date', 'time', 'updatedAt'])
+        );
+      }
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /pharmacy/{productId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /facilities/{facilityId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

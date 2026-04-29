@@ -1,9 +1,79 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ALGERIAN_VACCINATION_SCHEDULE } from '../constants';
-import { CheckCircle2, Clock, ShieldCheck, Printer } from 'lucide-react';
+import { CheckCircle2, Clock, ShieldCheck, Printer, Loader2 } from 'lucide-react';
+import { Vaccination } from '../types';
+import { useFirebase } from './FirebaseProvider';
+import { collection, query, onSnapshot, doc, setDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Vaccinations: React.FC = () => {
+  const { user } = useFirebase();
+  const [schedule, setSchedule] = useState<Vaccination[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const vacsRef = collection(db, 'users', user.uid, 'vaccinations');
+    
+    // Initial setup if empty
+    const checkAndInit = async () => {
+      const snap = await getDocs(vacsRef);
+      if (snap.empty) {
+        const batch = writeBatch(db);
+        ALGERIAN_VACCINATION_SCHEDULE.forEach(vac => {
+          const docRef = doc(vacsRef, vac.id);
+          batch.set(docRef, vac);
+        });
+        await batch.commit();
+      }
+    };
+
+    checkAndInit().then(() => {
+      const unsubscribe = onSnapshot(vacsRef, (snapshot) => {
+        const data = snapshot.docs.map(doc => doc.data() as Vaccination);
+        // Sort by targetAge
+        setSchedule(data.sort((a, b) => a.targetAge - b.targetAge));
+        setLoading(false);
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, `users/${user.uid}/vaccinations`);
+        setLoading(false);
+      });
+      return unsubscribe;
+    });
+
+  }, [user]);
+
+  const toggleVaccine = async (id: string) => {
+    if (!user) return;
+    
+    const vac = schedule.find(v => v.id === id);
+    if (!vac) return;
+
+    const isCompleted = vac.status === 'completed';
+    const updatedVac = {
+      ...vac,
+      status: isCompleted ? 'pending' : 'completed',
+      dateAdministered: isCompleted ? null : new Date().toISOString().split('T')[0]
+    };
+
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'vaccinations', id), updatedVac);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/vaccinations/${id}`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center">
+        <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
+        <p className="text-slate-500 font-medium">جاري تحميل سجل التلقيحات...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -23,7 +93,7 @@ const Vaccinations: React.FC = () => {
           <h3 className="font-bold">سجل اللقاحات الحالي</h3>
         </div>
         <div className="divide-y divide-slate-100">
-          {ALGERIAN_VACCINATION_SCHEDULE.map((vac) => (
+          {schedule.map((vac) => (
             <div key={vac.id} className="p-6 flex flex-col md:flex-row md:items-center gap-6 hover:bg-slate-50 transition-colors">
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-1">
@@ -36,7 +106,7 @@ const Vaccinations: React.FC = () => {
                 </div>
                 <p className="text-sm text-slate-500">{vac.description}</p>
                 {vac.dateAdministered && (
-                  <p className="text-xs text-slate-400 mt-2">تاريخ التلقيح: {vac.dateAdministered}</p>
+                  <p className="text-xs text-slate-400 mt-2 font-medium">تاريخ التلقيح: {vac.dateAdministered}</p>
                 )}
               </div>
               
@@ -45,29 +115,20 @@ const Vaccinations: React.FC = () => {
                   <Clock size={16} className="text-slate-400" />
                   <span>عمر {vac.targetAge} شهرًا</span>
                 </div>
-                {vac.status === 'completed' ? (
-                  <div className="flex items-center gap-2 text-green-600 font-bold">
-                    <CheckCircle2 size={20} />
-                    <span className="text-sm">تم بنجاح</span>
-                  </div>
-                ) : (
-                  <button className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm hover:bg-blue-700 transition-all">
-                    تأكيد التلقيح
-                  </button>
-                )}
+                <button 
+                  onClick={() => toggleVaccine(vac.id)}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                    vac.status === 'completed' 
+                    ? 'bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600' 
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                  }`}
+                >
+                  {vac.status === 'completed' ? 'إلغاء التأكيد' : 'تأكيد التلقيح'}
+                </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="bg-amber-50 p-6 rounded-3xl border border-amber-100">
-        <h4 className="font-bold text-amber-900 mb-2">ملاحظات هامة بعد التلقيح</h4>
-        <ul className="text-sm text-amber-800 space-y-2 list-disc list-inside">
-          <li>قد يعاني الطفل من حمى خفيفة خلال 24 ساعة القادمة.</li>
-          <li>يمكن وضع كمادات باردة على مكان الحقنة في حال وجود تورم.</li>
-          <li>استشر الطبيب في حال استمرار الحمى لأكثر من 48 ساعة أو ظهور طفح جلدي غير عادي.</li>
-        </ul>
       </div>
     </div>
   );
