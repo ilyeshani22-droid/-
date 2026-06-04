@@ -1,13 +1,14 @@
-
 import React, { useState, useEffect } from 'react';
 import { Stethoscope, PlusCircle, Calendar, User, FileText, X, Loader2 } from 'lucide-react';
 import { Consultation } from '../types';
 import { useFirebase } from './FirebaseProvider';
+import { useLanguage } from './LanguageContext';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Consultations: React.FC = () => {
   const { user } = useFirebase();
+  const { t } = useLanguage();
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -62,7 +63,7 @@ const Consultations: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center">
         <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-        <p className="text-slate-500 font-medium">جاري تحميل سجل الاستشارات...</p>
+        <p className="text-slate-500 font-medium">{t('consultations.loadingHistory')}</p>
       </div>
     );
   }
@@ -71,15 +72,15 @@ const Consultations: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">الإستشارات الطبية</h2>
-          <p className="text-slate-500 italic">سجل زيارات الطبيب والتشخيصات</p>
+          <h2 className="text-2xl font-bold text-slate-800">{t('consultations.title')}</h2>
+          <p className="text-slate-500 italic">{t('consultations.subtitle')}</p>
         </div>
         <button 
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-2xl hover:bg-blue-700 transition-all shadow-md"
         >
           <PlusCircle size={20} />
-          <span>إضافة إستشارة</span>
+          <span>{t('consultations.addConsultation')}</span>
         </button>
       </div>
 
@@ -100,7 +101,7 @@ const Consultations: React.FC = () => {
                 </div>
               </div>
               <div className="bg-slate-50 p-4 rounded-2xl border">
-                <p className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2"><FileText size={16} className="text-blue-500" />ملاحظات الطبيب:</p>
+                <p className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2"><FileText size={16} className="text-blue-500" />{t('consultations.doctorNotes')}</p>
                 <p className="text-sm text-slate-600 leading-relaxed">{item.notes}</p>
               </div>
             </div>
@@ -108,7 +109,7 @@ const Consultations: React.FC = () => {
         ) : (
           <div className="bg-white p-12 rounded-3xl text-center border-2 border-dashed border-slate-200">
             <Stethoscope size={48} className="mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">لا يوجد سجل إستشارات حتى الآن.</p>
+            <p className="text-slate-500">{t('consultations.noConsultations')}</p>
           </div>
         )}
       </div>
@@ -117,20 +118,20 @@ const Consultations: React.FC = () => {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl animate-in fade-in zoom-in duration-300">
             <div className="p-6 border-b flex items-center justify-between">
-              <h3 className="text-xl font-bold text-slate-800">تسجيل إستشارة طبية</h3>
+              <h3 className="text-xl font-bold text-slate-800">{t('consultations.recordingTitle')}</h3>
               <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full"><X size={20} /></button>
             </div>
             <form onSubmit={handleAdd} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1"><label className="text-sm font-semibold">التاريخ</label><input type="date" required value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
-                <div className="space-y-1"><label className="text-sm font-semibold">اسم الطبيب</label><input required placeholder="د. أحمد" value={formData.doctorName} onChange={e => setFormData({...formData, doctorName: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
+                <div className="space-y-1"><label className="text-sm font-semibold">{t('growth.measurementDate')}</label><input type="date" required value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
+                <div className="space-y-1"><label className="text-sm font-semibold">{t('consultations.doctorName')}</label><input required placeholder="Dr. ..." value={formData.doctorName} onChange={e => setFormData({...formData, doctorName: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
               </div>
-              <div className="space-y-1"><label className="text-sm font-semibold">التخصص</label><input placeholder="طب أطفال" value={formData.specialty} onChange={e => setFormData({...formData, specialty: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
-              <div className="space-y-1"><label className="text-sm font-semibold">السبب / التشخيص</label><input required placeholder="نزلة برد" value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
-              <div className="space-y-1"><label className="text-sm font-semibold">ملاحظات</label><textarea rows={3} placeholder="اكتب التفاصيل..." value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none resize-none" /></div>
+              <div className="space-y-1"><label className="text-sm font-semibold">{t('consultations.specialty')}</label><input placeholder="..." value={formData.specialty} onChange={e => setFormData({...formData, specialty: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
+              <div className="space-y-1"><label className="text-sm font-semibold">{t('consultations.reason')}</label><input required placeholder="..." value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none" /></div>
+              <div className="space-y-1"><label className="text-sm font-semibold">{t('consultations.notes')}</label><textarea rows={3} placeholder="..." value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full p-3 bg-slate-50 border rounded-xl outline-none resize-none" /></div>
               <div className="pt-2 flex gap-3">
-                <button type="submit" className="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-100">حفظ الإستشارة</button>
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-slate-100 text-slate-600 font-bold py-3 rounded-xl">إلغاء</button>
+                <button type="submit" className="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-100">{t('consultations.saveConsultation')}</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-slate-100 text-slate-600 font-bold py-3 rounded-xl">{t('common.cancel')}</button>
               </div>
             </form>
           </div>

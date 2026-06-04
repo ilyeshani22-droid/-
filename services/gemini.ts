@@ -1,4 +1,3 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
@@ -8,36 +7,30 @@ export const analyzeHealthData = async (
   age: string,
   growthData: any[],
   symptoms: any[],
-  location: string
+  location: string,
+  language: 'ar' | 'en' | 'fr' = 'ar'
 ) => {
   try {
+    const langName = language === 'ar' ? 'Arabic (بالعربية)' : language === 'en' ? 'English' : 'French (Français)';
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-2.5-flash",
       contents: `
-        بصفتك مساعدًا طبيًا ذكيًا متخصصًا في طب الأطفال في الجزائر:
-        الطفل: ${childName}
-        العمر الحالي: ${age}
-        الموقع: ${location}
-        بيانات النمو (تتضمن BMI وZ-scores المحسوبة): ${JSON.stringify(growthData)}
-        الأعراض المسجلة مؤخرًا: ${JSON.stringify(symptoms)}
+        You are an intelligent AI pediatric medical assistant expert operating in Algeria.
+        Child Name: ${childName}
+        Age: ${age}
+        Location/Wilaya: ${location}
+        Growth Data (incorporating BMI and calculated Z-scores): ${JSON.stringify(growthData)}
+        Symptoms reported: ${JSON.stringify(symptoms)}
 
-        قم بتحليل هذه البيانات وتقديم تقرير باللغة العربية يتضمن:
-        1. **مؤشرات النمو المتقدمة**:
-           - استخدم قيم BMI و Z-scores (zWeight, zHeight) المتوفرة في البيانات.
-           - فسر معنى هذه القيم (مثلاً: Z-score بين -2 و +2 يعتبر طبيعي).
-           - حدد بوضوح إذا كان هناك أي انحراف يتطلب انتباهاً (مثل نقص الوزن أو الطول).
+        Analyze this child's health metrics and generate a very supportive, detailed, and structured report in ${langName}.
+        
+        Ensure your analysis structure includes:
+        1. ADVANCED GROWTH METRICS (Explain BMI, interpret Weight-for-Age & Height-for-Age Z-scores, indicating whether they fall in the normal range between -2 and +2).
+        2. CLINICAL SYMPTOM ANNOTATIONS (Assess recent symptoms, their typical severity given the child's age, and recommended next steps).
+        3. HEALTH ALERT (If any calculated Z-score is severely deviant or high-risk symptoms exist, prominently prefix or label with an URGENT notice).
+        4. CUSTOM ENVIRONMENTAL ADVICE (Relevant to Algiers/Algeria, current regional seasonal health concerns for ${location}).
 
-        2. **التحليل السريري للأعراض**:
-           - حلل الأعراض المذكورة ومدى خطورتها بناءً على عمر الطفل.
-           - إذا تم بدء الرسالة بـ "تسجيل عرض جديد"، ركز على تحليل هذا العرض تحديداً.
-
-        3. **تنبيهات هامة**:
-           - ابدأ التقرير بكلمة [تنبيه هام] إذا وجدت انحرافاً في Z-score يتجاوز الحدود الطبيعية أو أعراضاً تتطلب تدخلاً فورياً.
-
-        4. **توصيات بيئية**:
-           - قدم نصائح مخصصة لولاية ${location}.
-
-        ملاحظة: اختم دائماً بأن هذا ليس بديلاً عن الطبيب.
+        Disclaimer reminder: Always conclude with a kind disclaimer stating that the AI assistant does not replace a physical pediatrician visit.
       `,
       config: {
         temperature: 0.7,
@@ -47,6 +40,11 @@ export const analyzeHealthData = async (
     return response.text;
   } catch (error) {
     console.error("Gemini API Error:", error);
-    return "عذرًا، حدث خطأ أثناء تحليل البيانات. يرجى المحاولة لاحقًا.";
+    const errMsgs = {
+      ar: "عذرًا، حدث خطأ أثناء تحليل البيانات. يرجى المحاولة لاحقًا.",
+      en: "Sorry, an error occurred during analysis. Please try again later.",
+      fr: "Désolé, une erreur est survenue lors de l'analyse. Veuillez réessayer plus tard."
+    };
+    return errMsgs[language] || errMsgs['ar'];
   }
 };

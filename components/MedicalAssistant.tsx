@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { analyzeHealthData } from '../services/gemini';
 import { WHO_GROWTH_REFERENCE_WEIGHT, WHO_GROWTH_REFERENCE_HEIGHT } from '../constants';
@@ -21,11 +20,13 @@ import {
 } from 'lucide-react';
 import { Child, GrowthRecord, Consultation } from '../types';
 import { useFirebase } from './FirebaseProvider';
+import { useLanguage } from './LanguageContext';
 import { doc, getDoc, collection, query, orderBy, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const MedicalAssistant: React.FC = () => {
   const { user } = useFirebase();
+  const { t, language, dir } = useLanguage();
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(true);
@@ -103,12 +104,22 @@ const MedicalAssistant: React.FC = () => {
     if (SpeechRecognition) {
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = false;
-      recognitionRef.current.lang = 'ar-DZ';
+      
+      // Select correct speech dialect
+      if (language === 'ar') {
+        recognitionRef.current.lang = 'ar-DZ';
+      } else if (language === 'fr') {
+        recognitionRef.current.lang = 'fr-FR';
+      } else {
+        recognitionRef.current.lang = 'en-US';
+      }
+
       recognitionRef.current.onstart = () => setIsListening(true);
       recognitionRef.current.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         if (activeAnalysisMode === 'symptoms') {
-          setUserInput(prev => `تسجيل عرض جديد: ${transcript}`);
+          const prefix = language === 'ar' ? 'تسجيل عرض جديد: ' : language === 'fr' ? 'Nouveau symptôme enregistré : ' : 'New symptom logged: ';
+          setUserInput(`${prefix}${transcript}`);
         } else {
           setUserInput(prev => prev ? `${prev} ${transcript}` : transcript);
         }
@@ -117,7 +128,7 @@ const MedicalAssistant: React.FC = () => {
       recognitionRef.current.onerror = () => setIsListening(false);
       recognitionRef.current.onend = () => setIsListening(false);
     }
-  }, [activeAnalysisMode]);
+  }, [activeAnalysisMode, language]);
 
   const toggleListening = (mode: 'general' | 'symptoms' = 'general') => {
     setActiveAnalysisMode(mode);
@@ -144,12 +155,21 @@ const MedicalAssistant: React.FC = () => {
   const saveSymptomToHistory = async (text: string) => {
     if (!user) return;
 
+    const clearedSymptom = text
+      .replace('تسجيل عرض جديد: ', '')
+      .replace('Nouveau symptôme enregistré : ', '')
+      .replace('New symptom logged: ', '');
+
     const newSymptom = {
       date: new Date().toISOString().split('T')[0],
       doctorName: 'AI Assistant',
       specialty: 'Symptom Logging',
-      reason: text.replace('تسجيل عرض جديد: ', ''),
-      notes: 'تم التسجيل عبر الصوت من خلال المساعد الصحي الذكي.',
+      reason: clearedSymptom,
+      notes: language === 'ar' 
+        ? 'تم التسجيل عبر الصوت من خلال المساعد الصحي الذكي.' 
+        : language === 'fr' 
+        ? 'Enregistré via la voix par l\'assistant médical intelligent.' 
+        : 'Symptom recorded via speech input by the smart medical assistant.',
       updatedAt: serverTimestamp()
     };
 
@@ -166,7 +186,7 @@ const MedicalAssistant: React.FC = () => {
     const start = new Date(birthDate);
     const now = new Date();
     const diffMonths = Math.floor(Math.abs(now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 30.44));
-    return `${diffMonths} أشهر`;
+    return `${diffMonths} ${t('common.months')}`;
   };
 
   const runAnalysis = async (customPrompt?: string) => {
@@ -190,9 +210,9 @@ const MedicalAssistant: React.FC = () => {
       }));
       
       const symptoms = consults.map(c => ({ symptom: c.reason, notes: c.notes, date: c.date }));
-      if (customPrompt) symptoms.push({ symptom: customPrompt, notes: 'استفسار مباشر', date: new Date().toISOString() });
+      if (customPrompt) symptoms.push({ symptom: customPrompt, notes: 'Direct Query', date: new Date().toISOString() });
 
-      if (customPrompt && activeAnalysisMode === 'symptoms') {
+      if (customPrompt && (customPrompt.includes('تسجيل') || customPrompt.includes('Nouveau') || customPrompt.includes('New symptom'))) {
         await saveSymptomToHistory(customPrompt);
       }
 
@@ -201,7 +221,8 @@ const MedicalAssistant: React.FC = () => {
         calculateAge(childData.birthDate),
         enhancedGrowth,
         symptoms,
-        `${childData.municipality}، ${childData.state}`
+        `${childData.municipality}، ${childData.state}`,
+        language // Pass active language
       );
       
       setAnalysis(result || null);
@@ -219,16 +240,16 @@ const MedicalAssistant: React.FC = () => {
 
   const alertInfo = useMemo(() => {
     if (!analysis) return null;
-    const warningKeywords = ['تنبيه هام', 'انحراف', 'غير طبيعي', 'خطر', 'طوارئ', 'Z-score'];
-    const hasConcern = warningKeywords.some(keyword => analysis.includes(keyword));
-    return { hasConcern, level: analysis.includes('طوارئ') ? 'critical' : 'warning' };
+    const warningKeywords = ['تنبيه هام', 'انحراف', 'غير طبيعي', 'خطر', 'طوارئ', 'Z-score', 'danger', 'alert', 'urgent', 'deviation', 'critique', 'anormal'];
+    const hasConcern = warningKeywords.some(keyword => analysis.toLowerCase().includes(keyword.toLowerCase()));
+    return { hasConcern, level: analysis.toLowerCase().includes('طوارئ') || analysis.toLowerCase().includes('urgent') || analysis.toLowerCase().includes('critique') ? 'critical' : 'warning' };
   }, [analysis]);
 
   if (fetchingData) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center">
         <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-        <p className="text-slate-500 font-medium">جاري تجهيز المساعد الطبي...</p>
+        <p className="text-slate-500 font-medium">{t('assistant.loadingPrompt') || 'Initializing medical assistant...'}</p>
       </div>
     );
   }
@@ -237,14 +258,14 @@ const MedicalAssistant: React.FC = () => {
     <div className="space-y-6 h-full flex flex-col">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">المساعد الصحي الذكي <Sparkles className="text-amber-500" size={24} /></h2>
-          <p className="text-slate-500 italic">تحليل دقيق لبيانات {childData?.name} المسجلة</p>
+          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">{t('assistant.title')} <Sparkles className="text-amber-500" size={24} /></h2>
+          <p className="text-slate-500 italic">{t('assistant.subtitle', { name: childData?.name || '' })}</p>
         </div>
         {childData && (
           <div className="flex items-center gap-2">
             {showSaveSuccess && (
               <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-xl border border-emerald-100 text-xs font-bold animate-in fade-in slide-in-from-right-4">
-                <CheckCircle size={14} /> تم الحفظ في التقرير
+                <CheckCircle size={14} /> {language === 'ar' ? 'تم الحفظ في التقرير' : 'Symptom Saved!'}
               </div>
             )}
             <div className="flex items-center gap-2 bg-blue-50 px-4 py-2 rounded-2xl border border-blue-100">
@@ -260,27 +281,27 @@ const MedicalAssistant: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
             <span className="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">BMI</span>
-            <span className="text-xl font-black text-blue-600 ml-1">{latestStats.bmi}</span>
-            <span className="text-[10px] text-slate-500 mt-1">مؤشر كتلة الجسم</span>
+            <span className="text-xl font-black text-blue-600">{latestStats.bmi}</span>
+            <span className="text-[10px] text-slate-500 mt-1">{t('growth.bmiExpected')}</span>
           </div>
           <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
             <span className="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">Z-Weight</span>
             <div className="flex items-center gap-1.5">
               <span className={`text-xl font-black ${Math.abs(latestStats.zWeight) > 2 ? 'text-amber-500' : 'text-emerald-500'}`}>{latestStats.zWeight}</span>
             </div>
-            <span className="text-[10px] text-slate-500 mt-1">انحراف الوزن (WHO)</span>
+            <span className="text-[10px] text-slate-500 mt-1">{language === 'ar' ? 'انحراف الوزن (WHO)' : 'Weight-for-Age Z'}</span>
           </div>
           <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
             <span className="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">Z-Height</span>
             <div className="flex items-center gap-1.5">
               <span className={`text-xl font-black ${Math.abs(latestStats.zHeight) > 2 ? 'text-amber-500' : 'text-emerald-500'}`}>{latestStats.zHeight}</span>
             </div>
-            <span className="text-[10px] text-slate-500 mt-1">انحراف الطول (WHO)</span>
+            <span className="text-[10px] text-slate-500 mt-1">{language === 'ar' ? 'انحراف الطول (WHO)' : 'Height-for-Age Z'}</span>
           </div>
           <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
-            <span className="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">البيانات</span>
-            <span className="text-sm font-bold text-slate-700">{latestStats.weight}كغ / {latestStats.height}سم</span>
-            <span className="text-[10px] text-slate-500 mt-1">تاريخ: {latestStats.date}</span>
+            <span className="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">{language === 'ar' ? 'آخر البيانات' : 'Last Metrics'}</span>
+            <span className="text-sm font-bold text-slate-700">{latestStats.weight}{t('common.kg')} / {latestStats.height}{t('common.cm')}</span>
+            <span className="text-[10px] text-slate-500 mt-1">{latestStats.date}</span>
           </div>
         </div>
       )}
@@ -289,7 +310,10 @@ const MedicalAssistant: React.FC = () => {
         {!loading && alertInfo?.hasConcern && (
           <div className={`m-6 p-5 rounded-2xl border-2 flex items-start gap-4 ${alertInfo.level === 'critical' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
             <AlertTriangle className={alertInfo.level === 'critical' ? 'text-red-600' : 'text-amber-600'} size={24} />
-            <div className="flex-1"><h4 className="font-bold text-lg mb-1">تنبيه نمو متقدم</h4><p className="text-sm opacity-90">اكتشف المساعد انحرافاً في مؤشرات النمو أو الأعراض.</p></div>
+            <div className="flex-1">
+              <h4 className="font-bold text-lg mb-1">{language === 'ar' ? 'تنبيه نمو متقدم' : 'Growth Deviation Detected'}</h4>
+              <p className="text-sm opacity-90">{language === 'ar' ? 'اكتشف المساعد انحرافاً في مؤشرات النمو أو الأعراض.' : 'The Medical Assistant highlighted specific metric deviations.'}</p>
+            </div>
           </div>
         )}
 
@@ -297,15 +321,15 @@ const MedicalAssistant: React.FC = () => {
           <div className="flex gap-4 items-start">
             <div className="p-3 bg-blue-600 text-white rounded-2xl shrink-0"><BrainCircuit size={24} /></div>
             <div className="flex-1 bg-slate-50 p-6 rounded-3xl rounded-tr-none text-slate-800 border shadow-sm">
-              <span className="text-xs font-bold text-blue-600 uppercase flex items-center gap-2 mb-2"><Activity size={14} /> تحليل السجل الطبي</span>
+              <span className="text-xs font-bold text-blue-600 uppercase flex items-center gap-2 mb-2"><Activity size={14} /> {language === 'ar' ? 'تحليل السجل الطبي والكشف الذكي' : 'Pediatric AI Consultation'}</span>
               {loading ? (
                 <div className="py-10 text-center space-y-3">
                   <div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
-                  <p className="font-bold">جاري مراجعة سجلات النمو والاستشارات...</p>
+                  <p className="font-bold">{language === 'ar' ? 'جاري مراجعة سجلات النمو والاستشارات...' : 'Reviewing growth metrics and medical references...'}</p>
                 </div>
               ) : (
                 <div className="prose prose-sm prose-blue max-w-none whitespace-pre-wrap leading-relaxed">
-                  {analysis || "بانتظار البيانات..."}
+                  {analysis || (language === 'ar' ? 'بانتظار البيانات...' : 'Awaiting metrics for generation...')}
                 </div>
               )}
             </div>
@@ -318,13 +342,13 @@ const MedicalAssistant: React.FC = () => {
               onClick={() => toggleListening('symptoms')}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all ${isListening && activeAnalysisMode === 'symptoms' ? 'bg-red-500 text-white animate-pulse' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'}`}
             >
-              <Thermometer size={14} /> تسجيل أعراض صوتياً
+              <Thermometer size={14} /> {t('assistant.voiceInput')}
             </button>
             <button 
               onClick={() => runAnalysis()}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-300 transition-all"
             >
-              <History size={14} /> تحديث التحليل الشامل
+              <History size={14} /> {t('assistant.analyzeComplete')}
             </button>
           </div>
           <div className="flex gap-3 items-center">
@@ -339,7 +363,7 @@ const MedicalAssistant: React.FC = () => {
               value={userInput} 
               onChange={e => setUserInput(e.target.value)} 
               onKeyDown={e => e.key === 'Enter' && runAnalysis(userInput)} 
-              placeholder="اسأل المساعد عن أي عرض أو استفسار..." 
+              placeholder={t('assistant.queryPlaceholder')} 
               className="flex-1 p-3.5 rounded-2xl border outline-none focus:ring-2 focus:ring-blue-500 text-sm" 
             />
             <button 

@@ -9,23 +9,26 @@ import MedicalAssistant from './components/MedicalAssistant';
 import Consultations from './components/Consultations';
 import Services from './components/Services';
 import { FirebaseProvider } from './components/FirebaseProvider';
+import { LanguageProvider } from './components/LanguageContext';
 
 const App: React.FC = () => {
   return (
-    <FirebaseProvider>
-      <Router>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/growth" element={<GrowthTracker />} />
-            <Route path="/vaccinations" element={<Vaccinations />} />
-            <Route path="/assistant" element={<MedicalAssistant />} />
-            <Route path="/history" element={<Consultations />} />
-            <Route path="/services" element={<Services />} />
-          </Routes>
-        </Layout>
-      </Router>
-    </FirebaseProvider>
+    <LanguageProvider>
+      <FirebaseProvider>
+        <Router>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/growth" element={<GrowthTracker />} />
+              <Route path="/vaccinations" element={<Vaccinations />} />
+              <Route path="/assistant" element={<MedicalAssistant />} />
+              <Route path="/history" element={<Consultations />} />
+              <Route path="/services" element={<Services />} />
+            </Routes>
+          </Layout>
+        </Router>
+      </FirebaseProvider>
+    </LanguageProvider>
   );
 };
 

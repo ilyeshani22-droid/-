@@ -1,14 +1,15 @@
-
 import React, { useState, useEffect } from 'react';
 import { ALGERIAN_VACCINATION_SCHEDULE } from '../constants';
 import { CheckCircle2, Clock, ShieldCheck, Printer, Loader2 } from 'lucide-react';
 import { Vaccination } from '../types';
 import { useFirebase } from './FirebaseProvider';
+import { useLanguage } from './LanguageContext';
 import { collection, query, onSnapshot, doc, setDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Vaccinations: React.FC = () => {
   const { user } = useFirebase();
+  const { t, language } = useLanguage();
   const [schedule, setSchedule] = useState<Vaccination[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -69,7 +70,7 @@ const Vaccinations: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center">
         <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-        <p className="text-slate-500 font-medium">جاري تحميل سجل التلقيحات...</p>
+        <p className="text-slate-500 font-medium">{t('vaccinations.loadingSchedule')}</p>
       </div>
     );
   }
@@ -78,19 +79,19 @@ const Vaccinations: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">برنامج التطعيمات</h2>
-          <p className="text-slate-500">الجدول الوطني للتلقيح - الجمهورية الجزائرية</p>
+          <h2 className="text-2xl font-bold text-slate-800">{t('vaccinations.title')}</h2>
+          <p className="text-slate-500">{t('vaccinations.subtitle')}</p>
         </div>
         <button className="flex items-center gap-2 bg-slate-800 text-white px-5 py-2.5 rounded-2xl hover:bg-slate-700 transition-all shadow-md">
           <Printer size={20} />
-          <span>استخراج شهادة تلقيح</span>
+          <span>{t('vaccinations.exportCertificate')}</span>
         </button>
       </div>
 
       <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
         <div className="p-6 bg-slate-50 border-b border-slate-100 flex items-center gap-4">
           <ShieldCheck className="text-blue-600" />
-          <h3 className="font-bold">سجل اللقاحات الحالي</h3>
+          <h3 className="font-bold">{t('vaccinations.currentSchedule')}</h3>
         </div>
         <div className="divide-y divide-slate-100">
           {schedule.map((vac) => (
@@ -101,19 +102,19 @@ const Vaccinations: React.FC = () => {
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                     vac.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                   }`}>
-                    {vac.status === 'completed' ? 'مكتمل' : 'قيد الانتظار'}
+                    {vac.status === 'completed' ? t('vaccinations.completed') : t('vaccinations.pending')}
                   </span>
                 </div>
                 <p className="text-sm text-slate-500">{vac.description}</p>
                 {vac.dateAdministered && (
-                  <p className="text-xs text-slate-400 mt-2 font-medium">تاريخ التلقيح: {vac.dateAdministered}</p>
+                  <p className="text-xs text-slate-400 mt-2 font-medium">{t('vaccinations.dateAdministered', { date: vac.dateAdministered })}</p>
                 )}
               </div>
               
               <div className="flex flex-col items-end gap-2 shrink-0">
                 <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
                   <Clock size={16} className="text-slate-400" />
-                  <span>عمر {vac.targetAge} شهرًا</span>
+                  <span>{t('vaccinations.ageMonths', { age: vac.targetAge })}</span>
                 </div>
                 <button 
                   onClick={() => toggleVaccine(vac.id)}
@@ -123,7 +124,7 @@ const Vaccinations: React.FC = () => {
                     : 'bg-blue-600 text-white hover:bg-blue-700'
                   }`}
                 >
-                  {vac.status === 'completed' ? 'إلغاء التأكيد' : 'تأكيد التلقيح'}
+                  {vac.status === 'completed' ? t('vaccinations.cancelConfirmation') : t('vaccinations.confirmVaccination')}
                 </button>
               </div>
             </div>

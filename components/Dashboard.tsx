@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   Calendar, 
@@ -29,6 +28,7 @@ import { Link } from 'react-router-dom';
 import { Child, GrowthRecord, Vaccination } from '../types';
 import { ALGERIAN_VACCINATION_SCHEDULE } from '../constants';
 import { useFirebase } from './FirebaseProvider';
+import { useLanguage } from './LanguageContext';
 import { doc, getDoc, setDoc, collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
@@ -38,6 +38,7 @@ const DEFAULT_WIDGETS: WidgetId[] = ['profile', 'vaccinations', 'growth', 'servi
 
 const Dashboard: React.FC = () => {
   const { user, login, logout, loading: authLoading } = useFirebase();
+  const { t, language } = useLanguage();
   const [activeWidgets, setActiveWidgets] = useState<WidgetId[]>([]);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -47,7 +48,7 @@ const Dashboard: React.FC = () => {
   const [stats, setStats] = useState({
     vaccineProgress: 0,
     lastWeight: 0,
-    nextVaccine: 'لا يوجد'
+    nextVaccine: '...'
   });
 
   useEffect(() => {
@@ -93,7 +94,7 @@ const Dashboard: React.FC = () => {
         setStats({
           vaccineProgress: Math.round((completed / vacs.length) * 100),
           lastWeight,
-          nextVaccine: nextVac ? nextVac.name : 'مكتمل'
+          nextVaccine: nextVac ? nextVac.name : (language === 'ar' ? 'مكتمل' : 'Completed')
         });
       } catch (error) {
         handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
@@ -103,7 +104,7 @@ const Dashboard: React.FC = () => {
     };
 
     fetchData();
-  }, [user, authLoading]);
+  }, [user, authLoading, language]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +123,7 @@ const Dashboard: React.FC = () => {
     const start = new Date(birthDate);
     const now = new Date();
     const diffMonths = Math.floor(Math.abs(now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 30.44));
-    return `${diffMonths} أشهر`;
+    return `${diffMonths} ${t('common.months')}`;
   };
 
   const isVisible = (id: WidgetId) => activeWidgets.includes(id);
@@ -131,7 +132,7 @@ const Dashboard: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center">
         <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-        <p className="text-slate-500 font-medium">جاري تحميل بياناتك...</p>
+        <p className="text-slate-500 font-medium">{t('dashboard.loadingData')}</p>
       </div>
     );
   }
@@ -144,9 +145,9 @@ const Dashboard: React.FC = () => {
             <BabyIcon size={48} />
           </div>
           <div>
-            <h1 className="text-3xl font-black text-slate-800 tracking-tight">الدفتر الصحي الذكي</h1>
+            <h1 className="text-3xl font-black text-slate-800 tracking-tight">{t('dashboard.title')}</h1>
             <p className="text-slate-500 mt-3 leading-relaxed">
-              قم بتسجيل الدخول لحفظ بيانات نمو طفلك، ملاحقة مواعيد التلقيحات، والحصول على نصائح طبية مخصصة مدعمة بالذكاء الاصطناعي.
+              {t('dashboard.subtitle')}
             </p>
           </div>
           <button 
@@ -154,9 +155,9 @@ const Dashboard: React.FC = () => {
             className="w-full bg-blue-600 text-white font-bold py-5 rounded-[1.5rem] flex items-center justify-center gap-4 hover:bg-blue-700 transition-all shadow-xl shadow-blue-100 group"
           >
             <LogIn size={24} className="group-hover:translate-x-1 transition-transform" />
-            التسجيل عبر حساب جوجل
+            {t('dashboard.loginGoogle')}
           </button>
-          <p className="text-[10px] text-slate-400">جميع بياناتك محمية ومشفرة وفق معايير الخصوصية الصارمة</p>
+          <p className="text-[10px] text-slate-400">{t('dashboard.encryptionDisclaimer')}</p>
         </div>
       </div>
     );
@@ -170,8 +171,8 @@ const Dashboard: React.FC = () => {
             <BabyIcon size={48} />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-slate-800">مرحباً بك {user.displayName}</h1>
-            <p className="text-slate-500 mt-2">ابدأ بإضافة ملف طفلك الأول لتباشر المتابعة الذكية</p>
+            <h1 className="text-3xl font-bold text-slate-800">{t('dashboard.onboardingTitle', { name: user.displayName || '' })}</h1>
+            <p className="text-slate-500 mt-2">{t('dashboard.onboardingSubtitle')}</p>
           </div>
           <button 
             onClick={() => {
@@ -181,30 +182,45 @@ const Dashboard: React.FC = () => {
             className="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-3 hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
           >
             <Plus size={24} />
-            إضافة طفل جديد
+            {t('dashboard.onboardingAddChild')}
           </button>
           <button onClick={logout} className="text-slate-400 text-sm hover:text-red-500 flex items-center gap-2 mx-auto decoration-dotted underline underline-offset-4">
-            <LogOut size={16} /> تسجيل الخروج
+            <LogOut size={16} /> {t('dashboard.onboardingLogout')}
           </button>
         </div>
         {isProfileOpen && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
             <div className="bg-white rounded-[2rem] w-full max-w-xl shadow-2xl animate-in fade-in zoom-in duration-300 overflow-hidden">
               <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                <h3 className="text-xl font-bold text-slate-800">إعداد ملف الطفل</h3>
+                <h3 className="text-xl font-bold text-slate-800">{t('dashboard.setupChildProfile')}</h3>
                 <button onClick={() => setIsProfileOpen(false)} className="p-2 hover:bg-white rounded-full"><X size={20} /></button>
               </div>
               <form onSubmit={handleUpdateProfile} className="p-8 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1"><label className="text-sm font-bold">الإسم</label><input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, name: e.target.value})} /></div>
-                  <div className="space-y-1"><label className="text-sm font-bold">تاريخ الميلاد</label><input type="date" required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, birthDate: e.target.value})} /></div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">{t('dashboard.childName')}</label>
+                    <input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, name: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">{t('dashboard.birthDate')}</label>
+                    <input type="date" required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, birthDate: e.target.value})} />
+                  </div>
                 </div>
-                <div className="space-y-1"><label className="text-sm font-bold">مكان الولادة</label><input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, birthPlace: e.target.value})} /></div>
+                <div className="space-y-1">
+                  <label className="text-sm font-bold">{t('dashboard.birthPlace')}</label>
+                  <input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, birthPlace: e.target.value})} />
+                </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1"><label className="text-sm font-bold">الولاية</label><input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, state: e.target.value})} /></div>
-                  <div className="space-y-1"><label className="text-sm font-bold">البلدية</label><input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, municipality: e.target.value})} /></div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">{t('dashboard.state')}</label>
+                    <input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, state: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">{t('dashboard.municipality')}</label>
+                    <input required className="w-full p-3 bg-slate-50 rounded-xl border border-slate-200" onChange={e => setChildData({...childData!, municipality: e.target.value})} />
+                  </div>
                 </div>
-                <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl mt-4">حفظ والبدء</button>
+                <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl mt-4">{t('dashboard.saveData')}</button>
               </form>
             </div>
           </div>
@@ -219,8 +235,8 @@ const Dashboard: React.FC = () => {
         <div className="flex items-center gap-4">
           {user.photoURL && <img src={user.photoURL} alt={user.displayName || ''} className="w-12 h-12 rounded-full border-2 border-white shadow-sm" />}
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">أهلاً بك {user.displayName?.split(' ')[0]} 👋</h2>
-            <p className="text-slate-500">هنا نظرة سريعة على الحالة الصحية لـ "{childData?.name}"</p>
+            <h2 className="text-2xl font-bold text-slate-800">{t('dashboard.welcome', { name: user.displayName?.split(' ')[0] || '' })}</h2>
+            <p className="text-slate-500">{t('dashboard.overview', { childName: childData?.name || '' })}</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -229,14 +245,14 @@ const Dashboard: React.FC = () => {
             className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
           >
             <Settings2 size={18} />
-            <span className="text-sm font-semibold">تخصيص الواجهة</span>
+            <span className="text-sm font-semibold">{t('dashboard.customizeInterface')}</span>
           </button>
           <button 
             onClick={logout}
             className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 text-red-500 hover:bg-red-50 transition-colors"
           >
             <LogOut size={18} />
-            <span className="text-sm font-semibold">خروج</span>
+            <span className="text-sm font-semibold">{t('dashboard.logout')}</span>
           </button>
         </div>
       </header>
@@ -249,12 +265,12 @@ const Dashboard: React.FC = () => {
               <Megaphone size={24} />
             </div>
             <div>
-              <h4 className="font-bold text-emerald-900">تنبيه حملة التطعيم الوطنية</h4>
-              <p className="text-xs text-emerald-700 opacity-80 mt-0.5 leading-relaxed">بادر بتلقيح طفلك في أقرب مركز صحي أو مستشفى شريك. الوقاية تحميهم.</p>
+              <h4 className="font-bold text-emerald-900">{t('dashboard.campaignAlertTitle')}</h4>
+              <p className="text-xs text-emerald-700 opacity-80 mt-0.5 leading-relaxed">{t('dashboard.campaignAlertText')}</p>
             </div>
           </div>
           <Link to="/services" className="bg-white text-emerald-600 px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-2 hover:bg-emerald-100 transition-all shrink-0">
-            التفاصيل <ArrowRight size={14} className="rtl:rotate-180" />
+            {t('common.details')} <ArrowRight size={14} className="rtl:rotate-180" />
           </Link>
         </div>
       )}
@@ -279,7 +295,7 @@ const Dashboard: React.FC = () => {
               <div className="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2 text-sm text-slate-500">
                 <div className="flex items-center gap-2">
                   <Hash size={14} className="text-blue-500" />
-                  <span>رقم الدفتر: {childData.healthRecordNumber || 'غير مسجل'}</span>
+                  <span>{t('dashboard.healthRecordNumber')}: {childData.healthRecordNumber || '---'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <MapIcon size={14} className="text-blue-500" />
@@ -288,7 +304,7 @@ const Dashboard: React.FC = () => {
               </div>
             </div>
             <div className="bg-slate-50 px-6 py-3 rounded-2xl border border-slate-100 text-center">
-              <p className="text-xs text-slate-400 mb-1">العمر الحالي</p>
+              <p className="text-xs text-slate-400 mb-1">{language === 'ar' ? 'العمر الحالي' : 'Current Age'}</p>
               <p className="text-lg font-bold text-blue-600">{calculateAge(childData.birthDate)}</p>
             </div>
           </div>
@@ -300,10 +316,10 @@ const Dashboard: React.FC = () => {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-              خدمات الشراكة <ShoppingBag size={20} className="text-blue-600" />
+              {t('services.title')} <ShoppingBag size={20} className="text-blue-600" />
             </h3>
             <Link to="/services" className="text-blue-600 text-sm font-semibold flex items-center gap-1 hover:underline">
-              كل الخدمات <ChevronLeft size={16} />
+              {t('services.allServices')} <ChevronLeft size={16} />
             </Link>
           </div>
           
@@ -312,12 +328,12 @@ const Dashboard: React.FC = () => {
             <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-amber-50 text-amber-600 rounded-xl"><ShoppingBag size={20} /></div>
-                <h4 className="font-bold">عروض صيدلية "الصحة للجميع"</h4>
+                <h4 className="font-bold">{t('services.offersPharmacy')}</h4>
               </div>
               <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
                 {[
-                  { name: 'حفاظات أطفال ناعمة', price: '1200 دج', brand: 'Dali', img: 'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&q=80&w=100' },
-                  { name: 'حليب أطفال نان 1', price: '950 دج', brand: 'Nestle', img: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&q=80&w=100' }
+                  { name: language === 'ar' ? 'حفاظات أطفال ناعمة' : 'Soft Baby Diapers', price: '1200 دج', brand: 'Dali', img: 'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&q=80&w=100' },
+                  { name: language === 'ar' ? 'حليب أطفال نان 1' : 'NAN Pro Baby Milk 1', price: '950 دج', brand: 'Nestle', img: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&q=80&w=100' }
                 ].map((product, i) => (
                   <div key={i} className="min-w-[140px] bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col items-center text-center">
                     <img src={product.img} alt={product.name} className="w-16 h-16 object-contain mb-2 rounded-lg" />
@@ -333,12 +349,12 @@ const Dashboard: React.FC = () => {
             <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-blue-50 text-blue-600 rounded-xl"><Stethoscope size={20} /></div>
-                <h4 className="font-bold">حجز موعد مع طبيب مختص</h4>
+                <h4 className="font-bold">{t('services.bookDoctor')}</h4>
               </div>
               <div className="space-y-3">
                 {[
-                  { name: 'د. سمير بلعيد', specialty: 'طبيب أطفال', location: 'الجزائر الوسطى', rate: 4.8 },
-                  { name: 'د. ليلى حميدي', specialty: 'أخصائية تغذية أطفال', location: 'حي الموز', rate: 4.9 }
+                  { name: language === 'ar' ? 'د. سمير بلعيد' : 'Dr. Samir Belaid', specialty: language === 'ar' ? 'طبيب أطفال' : 'Pediatrician', location: language === 'ar' ? 'الجزائر الوسطى' : 'Alger-Centre', rate: 4.8 },
+                  { name: language === 'ar' ? 'د. ليلى حميدي' : 'Dr. Leila Hamidi', specialty: language === 'ar' ? 'أخصائية تغذية أطفال' : 'Pediatric Nutritionist', location: language === 'ar' ? 'حي الموز' : 'Cité El Mouz', rate: 4.9 }
                 ].map((doc, i) => (
                   <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100">
                     <div className="flex items-center gap-3">
@@ -350,7 +366,7 @@ const Dashboard: React.FC = () => {
                     </div>
                     <div className="flex flex-col items-end">
                       <div className="flex items-center gap-1 text-amber-500 mb-1"><Star size={12} fill="currentColor" /><span className="text-[10px] font-bold">{doc.rate}</span></div>
-                      <button className="text-[10px] bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-blue-700 transition-colors">حجز</button>
+                      <Link to="/services" className="text-[10px] bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-blue-700 transition-colors">{t('services.bookDoctor')}</Link>
                     </div>
                   </div>
                 ))}
@@ -366,13 +382,13 @@ const Dashboard: React.FC = () => {
           <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-4 mb-4">
               <div className="p-3 bg-green-50 text-green-600 rounded-2xl"><Syringe size={24} /></div>
-              <h3 className="font-semibold text-lg">التطعميات</h3>
+              <h3 className="font-semibold text-lg">{t('dashboard.vaccineProgress')}</h3>
             </div>
             <p className="text-3xl font-bold text-slate-800 mb-1">{stats.vaccineProgress}%</p>
             <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-4">
               <div className="bg-green-500 h-full transition-all duration-1000" style={{ width: `${stats.vaccineProgress}%` }} />
             </div>
-            <p className="text-sm text-slate-500">القادم: {stats.nextVaccine}</p>
+            <p className="text-sm text-slate-500">{t('dashboard.nextVaccine', { vaccine: stats.nextVaccine })}</p>
           </div>
         )}
 
@@ -380,13 +396,13 @@ const Dashboard: React.FC = () => {
           <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
             <div className="flex items-center gap-4 mb-4">
               <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl"><TrendingUp size={24} /></div>
-              <h3 className="font-semibold text-lg">النمو البدني</h3>
+              <h3 className="font-semibold text-lg">{t('dashboard.statsGrowth')}</h3>
             </div>
             <div className="flex items-baseline gap-2 mb-2">
               <p className="text-3xl font-bold text-slate-800">{stats.lastWeight || '--'}</p>
-              <p className="text-slate-500">كغ</p>
+              <p className="text-slate-500">{t('common.kg')}</p>
             </div>
-            <p className="text-xs text-slate-400 mt-2">آخر قياس مسجل</p>
+            <p className="text-xs text-slate-400 mt-2">{t('dashboard.lastWeight')}</p>
           </div>
         )}
 
@@ -394,10 +410,10 @@ const Dashboard: React.FC = () => {
           <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-6 rounded-3xl shadow-lg text-white">
             <div className="flex items-center gap-4 mb-4">
               <div className="p-3 bg-white/20 text-white rounded-2xl"><Info size={24} /></div>
-              <h3 className="font-semibold text-lg">نصيحة اليوم</h3>
+              <h3 className="font-semibold text-lg">{t('dashboard.tipOfDay')}</h3>
             </div>
             <p className="text-sm leading-relaxed mb-4 italic">
-              "احرص دائماً على الالتزام بمواعيد التلقيح الوطنية لضمان مناعة قوية لطفلك ضد الأوبئة الشائعة."
+              {t('dashboard.tipContent')}
             </p>
           </div>
         )}
@@ -408,7 +424,7 @@ const Dashboard: React.FC = () => {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
           <div className="bg-white rounded-[2rem] w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-slate-800">تخصيص الواجهة</h3>
+              <h3 className="text-xl font-bold text-slate-800">{t('dashboard.customizeInterface')}</h3>
               <button onClick={() => setIsCustomizeOpen(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors"><X size={20} /></button>
             </div>
             <div className="p-6 space-y-3">
@@ -429,12 +445,12 @@ const Dashboard: React.FC = () => {
                   }`}
                 >
                   <span className="font-bold text-sm">
-                    {id === 'profile' ? 'بطاقة التعريف' : 
-                     id === 'vaccinations' ? 'تقدم التلقيحات' : 
-                     id === 'growth' ? 'موجز النمو' : 
-                     id === 'services' ? 'خدمات الشركاء' :
-                     id === 'campaign' ? 'تنبيهات الحملات' :
-                     id === 'tip' ? 'نصيحة اليوم' : 'التنبيهات الصحية'}
+                    {id === 'profile' ? (language === 'ar' ? 'بطاقة التعريف' : 'ID Card Profile') : 
+                     id === 'vaccinations' ? t('dashboard.vaccineProgress') : 
+                     id === 'growth' ? t('dashboard.statsGrowth') : 
+                     id === 'services' ? (language === 'ar' ? 'خدمات الشركاء' : 'Partner Solutions') :
+                     id === 'campaign' ? (language === 'ar' ? 'تنبيهات الحملات' : 'Campaign Alerts') :
+                     id === 'tip' ? t('dashboard.tipOfDay') : (language === 'ar' ? 'التنبيهات الصحية' : 'Health Notices')}
                   </span>
                   {activeWidgets.includes(id) && <CheckCircle2 size={20} />}
                 </button>
@@ -449,31 +465,31 @@ const Dashboard: React.FC = () => {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
           <div className="bg-white rounded-[2rem] w-full max-w-xl shadow-2xl animate-in fade-in zoom-in duration-300 overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <h3 className="text-xl font-bold text-slate-800">تعديل بيانات الطفل</h3>
+              <h3 className="text-xl font-bold text-slate-800">{t('dashboard.editChildProfile')}</h3>
               <button onClick={() => setIsProfileOpen(false)} className="p-2 hover:bg-white rounded-full transition-colors"><X size={20} /></button>
             </div>
             <form onSubmit={handleUpdateProfile} className="p-8 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-bold">اسم الطفل</label>
+                  <label className="text-sm font-bold">{t('dashboard.childName')}</label>
                   <input required className="w-full p-3 bg-slate-50 rounded-xl border" value={childData.name} onChange={e => setChildData({...childData, name: e.target.value})} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-bold">رقم الدفتر</label>
+                  <label className="text-sm font-bold">{t('dashboard.healthRecordNumber')}</label>
                   <input className="w-full p-3 bg-slate-50 rounded-xl border" value={childData.healthRecordNumber || ''} onChange={e => setChildData({...childData, healthRecordNumber: e.target.value})} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-bold">تاريخ الميلاد</label>
+                  <label className="text-sm font-bold">{t('dashboard.birthDate')}</label>
                   <input type="date" required className="w-full p-3 bg-slate-50 rounded-xl border" value={childData.birthDate} onChange={e => setChildData({...childData, birthDate: e.target.value})} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-bold">مكان الميلاد</label>
+                  <label className="text-sm font-bold">{t('dashboard.birthPlace')}</label>
                   <input required className="w-full p-3 bg-slate-50 rounded-xl border" value={childData.birthPlace} onChange={e => setChildData({...childData, birthPlace: e.target.value})} />
                 </div>
               </div>
-              <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl mt-4">حفظ البيانات</button>
+              <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl mt-4">{t('dashboard.saveData')}</button>
             </form>
           </div>
         </div>
