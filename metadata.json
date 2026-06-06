@@ -3,5 +3,6 @@
   "description": "A comprehensive digital health record for children featuring growth tracking (WHO standards), vaccination schedules (Algerian national program), and AI-driven early warning systems for developmental analysis.",
   "requestFramePermissions": [
     "microphone"
-  ]
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

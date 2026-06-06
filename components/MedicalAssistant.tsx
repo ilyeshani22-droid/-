@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { analyzeHealthData } from '../services/gemini';
 import { WHO_GROWTH_REFERENCE_WEIGHT, WHO_GROWTH_REFERENCE_HEIGHT } from '../constants';
 import { 
   Sparkles, 
@@ -25,7 +24,7 @@ import { doc, getDoc, collection, query, orderBy, getDocs, addDoc, serverTimesta
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const MedicalAssistant: React.FC = () => {
-  const { user } = useFirebase();
+  const { user, isGuest } = useFirebase();
   const { t, language, dir } = useLanguage();
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,6 +44,17 @@ const MedicalAssistant: React.FC = () => {
     const fetchData = async () => {
       setFetchingData(true);
       try {
+        if (isGuest) {
+          const storedChild = localStorage.getItem('guest_child_data');
+          if (storedChild) {
+            setChildData(JSON.parse(storedChild));
+          }
+          const storedGrowth = localStorage.getItem('guest_growth_records');
+          setGrowthRecords(storedGrowth ? JSON.parse(storedGrowth) : []);
+          setFetchingData(false);
+          return;
+        }
+
         const childDoc = await getDoc(doc(db, 'users', user.uid));
         if (childDoc.exists()) {
           setChildData(childDoc.data() as Child);
@@ -60,7 +70,7 @@ const MedicalAssistant: React.FC = () => {
     };
 
     fetchData();
-  }, [user]);
+  }, [user, isGuest]);
 
   const calculateBMI = (weight: number, heightCm: number) => {
     if (!weight || !heightCm) return null;
@@ -170,11 +180,27 @@ const MedicalAssistant: React.FC = () => {
         : language === 'fr' 
         ? 'Enregistré via la voix par l\'assistant médical intelligent.' 
         : 'Symptom recorded via speech input by the smart medical assistant.',
-      updatedAt: serverTimestamp()
+      updatedAt: new Date().toISOString()
     };
 
+    if (isGuest) {
+      const stored = localStorage.getItem('guest_consultations');
+      const list = stored ? JSON.parse(stored) : [];
+      const updatedList = [
+        { id: 'guest_' + Math.random().toString(36).substring(7), ...newSymptom },
+        ...list
+      ];
+      localStorage.setItem('guest_consultations', JSON.stringify(updatedList));
+      setShowSaveSuccess(true);
+      setTimeout(() => setShowSaveSuccess(false), 3000);
+      return;
+    }
+
     try {
-      await addDoc(collection(db, 'users', user.uid, 'consultations'), newSymptom);
+      await addDoc(collection(db, 'users', user.uid, 'consultations'), {
+        ...newSymptom,
+        updatedAt: serverTimestamp()
+      });
       setShowSaveSuccess(true);
       setTimeout(() => setShowSaveSuccess(false), 3000);
     } catch (error) {
@@ -194,12 +220,22 @@ const MedicalAssistant: React.FC = () => {
     setLoading(true);
     
     try {
-      // FETCH REAL DATA FROM FIRESTORE
-      const growthSnap = await getDocs(query(collection(db, 'users', user.uid, 'growth'), orderBy('date', 'asc')));
-      const growth = growthSnap.docs.map(doc => doc.data() as GrowthRecord);
+      let growth: GrowthRecord[] = [];
+      let consults: Consultation[] = [];
 
-      const consultsSnap = await getDocs(query(collection(db, 'users', user.uid, 'consultations'), orderBy('date', 'desc')));
-      const consults = consultsSnap.docs.map(doc => doc.data() as Consultation);
+      if (isGuest) {
+        const storedGrowth = localStorage.getItem('guest_growth_records');
+        growth = storedGrowth ? JSON.parse(storedGrowth) : [];
+        const storedConsults = localStorage.getItem('guest_consultations');
+        consults = storedConsults ? JSON.parse(storedConsults) : [];
+      } else {
+        // FETCH REAL DATA FROM FIRESTORE
+        const growthSnap = await getDocs(query(collection(db, 'users', user.uid, 'growth'), orderBy('date', 'asc')));
+        growth = growthSnap.docs.map(doc => doc.data() as GrowthRecord);
+
+        const consultsSnap = await getDocs(query(collection(db, 'users', user.uid, 'consultations'), orderBy('date', 'desc')));
+        consults = consultsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Consultation));
+      }
       
       // ENHANCE WITH BMI AND Z-SCORES
       const enhancedGrowth = growth.map(record => ({
@@ -216,14 +252,27 @@ const MedicalAssistant: React.FC = () => {
         await saveSymptomToHistory(customPrompt);
       }
 
-      const result = await analyzeHealthData(
-        childData.name,
-        calculateAge(childData.birthDate),
-        enhancedGrowth,
-        symptoms,
-        `${childData.municipality}، ${childData.state}`,
-        language // Pass active language
-      );
+      const response = await fetch('/api/analyze-health', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          childName: childData.name,
+          age: calculateAge(childData.birthDate),
+          growthData: enhancedGrowth,
+          symptoms,
+          location: `${childData.municipality}، ${childData.state}`,
+          language
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to analyze health data via backend API');
+      }
+
+      const resData = await response.json();
+      const result = resData.analysis;
       
       setAnalysis(result || null);
       setUserInput('');

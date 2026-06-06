@@ -63,6 +63,15 @@ service cloud.firestore {
              data.status in ['confirmed', 'pending', 'cancelled'];
     }
 
+    function isValidFileItem(data) {
+      return data.keys().hasAll(['name', 'storagePath', 'downloadURL', 'size', 'type']) &&
+             data.name is string && data.name.size() <= 256 &&
+             data.storagePath is string && data.storagePath.size() <= 512 &&
+             data.downloadURL is string && data.downloadURL.size() <= 2048 &&
+             data.size is number && data.size >= 0 &&
+             data.type is string && data.type.size() <= 128;
+    }
+
     // --- Routes ---
 
     match /users/{userId} {
@@ -108,6 +117,13 @@ service cloud.firestore {
         allow update: if isOwner(userId) && isValidAppointment(incoming()) && (
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'date', 'time', 'updatedAt'])
         );
+      }
+
+      match /files/{fileId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidFileItem(incoming());
+        allow delete: if isOwner(userId);
       }
     }
 

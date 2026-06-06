@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Baby, Syringe, MessageSquareMore, History, User, ShoppingBag, Globe } from 'lucide-react';
+import { LayoutDashboard, Baby, Syringe, MessageSquareMore, History, User, ShoppingBag, Globe, FolderOpen } from 'lucide-react';
 import { useLanguage } from './LanguageContext';
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -13,6 +13,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     { name: t('nav.growth'), icon: Baby, path: '/growth' },
     { name: t('nav.services'), icon: ShoppingBag, path: '/services' },
     { name: t('nav.vaccinations'), icon: Syringe, path: '/vaccinations' },
+    { name: t('nav.files'), icon: FolderOpen, path: '/files' },
     { name: t('nav.assistant'), icon: MessageSquareMore, path: '/assistant' },
     { name: t('nav.history'), icon: History, path: '/history' },
   ];

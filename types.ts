@@ -92,3 +92,14 @@ export interface Appointment {
   time: string;
   status: 'confirmed' | 'pending' | 'cancelled';
 }
+
+export interface FileItem {
+  id: string;
+  name: string;
+  storagePath: string;
+  downloadURL: string;
+  size: number;
+  type: string;
+  folderId?: string;
+  createdAt: any;
+}

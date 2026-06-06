@@ -1,6 +1,14 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+// Initialize Gemini SDK with recommended user agent/telemetry and proper fallback keys
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY || process.env.API_KEY || '',
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    }
+  }
+});
 
 export const analyzeHealthData = async (
   childName: string,
@@ -13,7 +21,7 @@ export const analyzeHealthData = async (
   try {
     const langName = language === 'ar' ? 'Arabic (بالعربية)' : language === 'en' ? 'English' : 'French (Français)';
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash",
       contents: `
         You are an intelligent AI pediatric medical assistant expert operating in Algeria.
         Child Name: ${childName}

@@ -127,6 +127,21 @@
         "type": { "type": "string", "enum": ["vaccination", "nutrition", "safety"] }
       },
       "required": ["id", "title", "content", "date", "type"]
+    },
+    "FileItem": {
+      "title": "Family File",
+      "description": "User uploaded medical files or certificates",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "storagePath": { "type": "string" },
+        "downloadURL": { "type": "string" },
+        "size": { "type": "number" },
+        "type": { "type": "string" },
+        "folderId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "storagePath", "downloadURL", "size", "type"]
     }
   },
   "firestore": {
@@ -149,6 +164,10 @@
     "/users/{userId}/appointments/{appId}": {
       "schema": "Appointment",
       "description": "User appointments"
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": "FileItem",
+      "description": "Family medical files"
     },
     "/campaigns/{campaignId}": {
       "schema": "AwarenessCampaign",

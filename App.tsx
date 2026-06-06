@@ -8,6 +8,7 @@ import Vaccinations from './components/Vaccinations';
 import MedicalAssistant from './components/MedicalAssistant';
 import Consultations from './components/Consultations';
 import Services from './components/Services';
+import MyFiles from './components/MyFiles';
 import { FirebaseProvider } from './components/FirebaseProvider';
 import { LanguageProvider } from './components/LanguageContext';
 
@@ -24,6 +25,7 @@ const App: React.FC = () => {
               <Route path="/assistant" element={<MedicalAssistant />} />
               <Route path="/history" element={<Consultations />} />
               <Route path="/services" element={<Services />} />
+              <Route path="/files" element={<MyFiles />} />
             </Routes>
           </Layout>
         </Router>

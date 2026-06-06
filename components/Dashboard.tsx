@@ -22,7 +22,8 @@ import {
   ArrowRight,
   LogIn,
   LogOut,
-  Loader2
+  Loader2,
+  User
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Child, GrowthRecord, Vaccination } from '../types';
@@ -37,7 +38,7 @@ type WidgetId = 'profile' | 'vaccinations' | 'growth' | 'services' | 'tip' | 'al
 const DEFAULT_WIDGETS: WidgetId[] = ['profile', 'vaccinations', 'growth', 'services', 'tip', 'alerts', 'campaign'];
 
 const Dashboard: React.FC = () => {
-  const { user, login, logout, loading: authLoading } = useFirebase();
+  const { user, login, logout, enterAsGuest, isGuest, loading: authLoading } = useFirebase();
   const { t, language } = useLanguage();
   const [activeWidgets, setActiveWidgets] = useState<WidgetId[]>([]);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
@@ -61,6 +62,38 @@ const Dashboard: React.FC = () => {
     const fetchData = async () => {
       setLoading(true);
       try {
+        if (isGuest) {
+          const storedChild = localStorage.getItem('guest_child_data');
+          if (storedChild) {
+            setChildData(JSON.parse(storedChild));
+            setIsOnboarding(false);
+          } else {
+            setIsOnboarding(true);
+          }
+
+          const savedWidgets = localStorage.getItem('dashboard_widgets');
+          if (savedWidgets) {
+            try { setActiveWidgets(JSON.parse(savedWidgets)); } catch (e) { setActiveWidgets(DEFAULT_WIDGETS); }
+          } else { setActiveWidgets(DEFAULT_WIDGETS); }
+
+          const storedGrowth = localStorage.getItem('guest_growth_records');
+          const growth: GrowthRecord[] = storedGrowth ? JSON.parse(storedGrowth) : [];
+          const lastWeight = growth.length > 0 ? growth[growth.length - 1].weight : 0;
+
+          const storedVacs = localStorage.getItem('guest_vaccinations');
+          const vacs: Vaccination[] = storedVacs ? JSON.parse(storedVacs) : ALGERIAN_VACCINATION_SCHEDULE;
+          const completed = vacs.filter(v => v.status === 'completed').length;
+          const nextVac = vacs.find(v => v.status === 'pending');
+
+          setStats({
+            vaccineProgress: Math.round((completed / vacs.length) * 100),
+            lastWeight,
+            nextVaccine: nextVac ? nextVac.name : (language === 'ar' ? 'مكتمل' : 'Completed')
+          });
+          setLoading(false);
+          return;
+        }
+
         const userDocRef = doc(db, 'users', user.uid);
         const userDoc = await getDoc(userDocRef);
 
@@ -104,11 +137,17 @@ const Dashboard: React.FC = () => {
     };
 
     fetchData();
-  }, [user, authLoading, language]);
+  }, [user, authLoading, language, isGuest]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (childData && user) {
+      if (isGuest) {
+        localStorage.setItem('guest_child_data', JSON.stringify(childData));
+        setIsProfileOpen(false);
+        setIsOnboarding(false);
+        return;
+      }
       try {
         await setDoc(doc(db, 'users', user.uid), childData);
         setIsProfileOpen(false);
@@ -150,13 +189,31 @@ const Dashboard: React.FC = () => {
               {t('dashboard.subtitle')}
             </p>
           </div>
-          <button 
-            onClick={login}
-            className="w-full bg-blue-600 text-white font-bold py-5 rounded-[1.5rem] flex items-center justify-center gap-4 hover:bg-blue-700 transition-all shadow-xl shadow-blue-100 group"
-          >
-            <LogIn size={24} className="group-hover:translate-x-1 transition-transform" />
-            {t('dashboard.loginGoogle')}
-          </button>
+          
+          <div className="space-y-4">
+            <button 
+              onClick={login}
+              className="w-full bg-blue-600 text-white font-bold py-5 rounded-[1.5rem] flex items-center justify-center gap-4 hover:bg-blue-700 transition-all shadow-xl shadow-blue-100 group"
+            >
+              <LogIn size={24} className="group-hover:translate-x-1 transition-transform" />
+              {t('dashboard.loginGoogle')}
+            </button>
+            
+            <div className="flex items-center gap-4 text-xs font-semibold text-slate-400">
+              <div className="h-[1px] bg-slate-100 flex-1"></div>
+              <span>{t('common.or')}</span>
+              <div className="h-[1px] bg-slate-100 flex-1"></div>
+            </div>
+
+            <button 
+              onClick={enterAsGuest}
+              className="w-full bg-slate-50 border border-slate-200 text-slate-700 font-bold py-4 rounded-[1.5rem] flex items-center justify-center gap-3 hover:bg-slate-100 transition-all group"
+            >
+              <User size={20} className="text-slate-500" />
+              {t('dashboard.loginGuest')}
+            </button>
+          </div>
+
           <p className="text-[10px] text-slate-400">{t('dashboard.encryptionDisclaimer')}</p>
         </div>
       </div>

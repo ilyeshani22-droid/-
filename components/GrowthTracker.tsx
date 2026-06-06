@@ -9,9 +9,9 @@ import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, g
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const GrowthTracker: React.FC = () => {
-  const { user } = useFirebase();
+  const { user, isGuest } = useFirebase();
   const { t, language } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'weight' | 'height'>('weight');
+  const [activeTab, setActiveTab ] = useState<'weight' | 'height'>('weight');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [birthDate, setBirthDate] = useState<string>("2023-10-15");
   const [records, setRecords] = useState<GrowthRecord[]>([]);
@@ -26,6 +26,17 @@ const GrowthTracker: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
+
+    if (isGuest) {
+      const storedChild = localStorage.getItem('guest_child_data');
+      if (storedChild) {
+        setBirthDate(JSON.parse(storedChild).birthDate);
+      }
+      const storedGrowth = localStorage.getItem('guest_growth_records');
+      setRecords(storedGrowth ? JSON.parse(storedGrowth) : []);
+      setLoading(false);
+      return;
+    }
 
     const fetchChildData = async () => {
       try {
@@ -51,7 +62,7 @@ const GrowthTracker: React.FC = () => {
     });
 
     return unsubscribe;
-  }, [user]);
+  }, [user, isGuest]);
 
   const calculateMonth = (selectedDate: string) => {
     const start = new Date(birthDate);
@@ -81,11 +92,30 @@ const GrowthTracker: React.FC = () => {
       headCircumference: formData.headCircumference ? parseFloat(formData.headCircumference) : null,
       bmi: calculateBMI(weight, height),
       ageInMonths: month,
-      updatedAt: serverTimestamp()
+      updatedAt: new Date().toISOString()
     };
 
+    if (isGuest) {
+      const storedGrowth = localStorage.getItem('guest_growth_records');
+      const currentList: any[] = storedGrowth ? JSON.parse(storedGrowth) : [];
+      const updatedList = [...currentList, newRecord].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      localStorage.setItem('guest_growth_records', JSON.stringify(updatedList));
+      setRecords(updatedList);
+      setIsModalOpen(false);
+      setFormData({
+        date: new Date().toISOString().split('T')[0],
+        weight: '',
+        height: '',
+        headCircumference: ''
+      });
+      return;
+    }
+
     try {
-      await addDoc(collection(db, 'users', user.uid, 'growth'), newRecord);
+      await addDoc(collection(db, 'users', user.uid, 'growth'), {
+        ...newRecord,
+        updatedAt: serverTimestamp()
+      });
       setIsModalOpen(false);
       setFormData({
         date: new Date().toISOString().split('T')[0],

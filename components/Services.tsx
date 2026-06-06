@@ -27,7 +27,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Services: React.FC = () => {
-  const { user } = useFirebase();
+  const { user, isGuest } = useFirebase();
   const { t, language, dir } = useLanguage();
   const [activeTab, setActiveTab] = useState<'pharmacy' | 'doctors' | 'hospitals'>(() => {
     const saved = localStorage.getItem('services_active_tab');
@@ -100,6 +100,30 @@ const Services: React.FC = () => {
     if (!user || !selectedDoctorForBooking) return;
 
     setIsSubmitting(true);
+
+    if (isGuest) {
+      const stored = localStorage.getItem('guest_appointments');
+      const list = stored ? JSON.parse(stored) : [];
+      const newAppt = {
+        id: 'guest_' + Math.random().toString(36).substring(7),
+        doctorId: selectedDoctorForBooking.id,
+        doctorName: selectedDoctorForBooking.name,
+        clinic: selectedDoctorForBooking.clinic,
+        date: bookingDetails.date,
+        time: bookingDetails.time,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      };
+      localStorage.setItem('guest_appointments', JSON.stringify([newAppt, ...list]));
+      
+      setShowSuccessToast(true);
+      setSelectedDoctorForBooking(null);
+      setBookingDetails({ date: '', time: '' });
+      setIsSubmitting(false);
+      setTimeout(() => setShowSuccessToast(false), 4500);
+      return;
+    }
+
     try {
       await addDoc(collection(db, 'users', user.uid, 'appointments'), {
         doctorId: selectedDoctorForBooking.id,

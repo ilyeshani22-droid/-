@@ -7,6 +7,8 @@ interface FirebaseContextType {
   loading: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  enterAsGuest: () => void;
+  isGuest: boolean;
 }
 
 const FirebaseContext = createContext<FirebaseContextType | undefined>(undefined);
@@ -14,34 +16,50 @@ const FirebaseContext = createContext<FirebaseContextType | undefined>(undefined
 export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState(true);
+
+  const guestUser = {
+    uid: 'guest_user',
+    displayName: 'زائر محلي',
+    email: 'guest@smarthealth.dz',
+    photoURL: null,
+    emailVerified: false,
+    isAnonymous: true,
+  } as any as User;
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-    return unsubscribe;
+    // Set user to guest automatically, bypassing google login and sign-on
+    localStorage.setItem('is_guest_user', 'true');
+    setUser(guestUser);
+    setIsGuest(true);
+    setLoading(false);
   }, []);
 
   const login = async () => {
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Login failed:", error);
-    }
+    // Google Sign-In is completely removed
+  };
+
+  const enterAsGuest = () => {
+    localStorage.setItem('is_guest_user', 'true');
+    setIsGuest(true);
+    setUser(guestUser);
   };
 
   const logout = async () => {
-    try {
-      await signOut(auth);
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
+    // Reset application state and delete all local data
+    localStorage.removeItem('is_guest_user');
+    localStorage.removeItem('guest_child_data');
+    localStorage.removeItem('guest_growth_records');
+    localStorage.removeItem('guest_vaccinations');
+    localStorage.removeItem('guest_consultations');
+    localStorage.removeItem('guest_appointments');
+    localStorage.removeItem('guest_files');
+    localStorage.removeItem('dashboard_widgets');
+    window.location.reload();
   };
 
   return (
-    <FirebaseContext.Provider value={{ user, loading, login, logout }}>
+    <FirebaseContext.Provider value={{ user, loading, login, logout, enterAsGuest, isGuest }}>
       {children}
     </FirebaseContext.Provider>
   );

@@ -8,13 +8,25 @@ import { collection, query, onSnapshot, doc, setDoc, getDocs, writeBatch } from 
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Vaccinations: React.FC = () => {
-  const { user } = useFirebase();
+  const { user, isGuest } = useFirebase();
   const { t, language } = useLanguage();
   const [schedule, setSchedule] = useState<Vaccination[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
+
+    if (isGuest) {
+      const stored = localStorage.getItem('guest_vaccinations');
+      if (stored) {
+        setSchedule(JSON.parse(stored));
+      } else {
+        localStorage.setItem('guest_vaccinations', JSON.stringify(ALGERIAN_VACCINATION_SCHEDULE));
+        setSchedule(ALGERIAN_VACCINATION_SCHEDULE);
+      }
+      setLoading(false);
+      return;
+    }
 
     const vacsRef = collection(db, 'users', user.uid, 'vaccinations');
     
@@ -44,7 +56,7 @@ const Vaccinations: React.FC = () => {
       return unsubscribe;
     });
 
-  }, [user]);
+  }, [user, isGuest]);
 
   const toggleVaccine = async (id: string) => {
     if (!user) return;
@@ -58,6 +70,13 @@ const Vaccinations: React.FC = () => {
       status: isCompleted ? 'pending' : 'completed',
       dateAdministered: isCompleted ? null : new Date().toISOString().split('T')[0]
     };
+
+    if (isGuest) {
+      const updatedSchedule = schedule.map(v => v.id === id ? updatedVac : v);
+      localStorage.setItem('guest_vaccinations', JSON.stringify(updatedSchedule));
+      setSchedule(updatedSchedule);
+      return;
+    }
 
     try {
       await setDoc(doc(db, 'users', user.uid, 'vaccinations', id), updatedVac);

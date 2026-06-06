@@ -7,13 +7,20 @@ import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from 
 import { db, handleFirestoreError, OperationType } from '../services/firebase';
 
 const Consultations: React.FC = () => {
-  const { user } = useFirebase();
+  const { user, isGuest } = useFirebase();
   const { t } = useLanguage();
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
+
+    if (isGuest) {
+      const stored = localStorage.getItem('guest_consultations');
+      setConsultations(stored ? JSON.parse(stored) : []);
+      setLoading(false);
+      return;
+    }
 
     const q = query(collection(db, 'users', user.uid, 'consultations'), orderBy('date', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -26,7 +33,7 @@ const Consultations: React.FC = () => {
     });
 
     return unsubscribe;
-  }, [user]);
+  }, [user, isGuest]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -40,6 +47,28 @@ const Consultations: React.FC = () => {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+
+    if (isGuest) {
+      const stored = localStorage.getItem('guest_consultations');
+      const list = stored ? JSON.parse(stored) : [];
+      const newConsult = {
+        id: 'guest_' + Math.random().toString(36).substring(7),
+        ...formData,
+        updatedAt: new Date().toISOString()
+      };
+      const updatedList = [newConsult, ...list];
+      localStorage.setItem('guest_consultations', JSON.stringify(updatedList));
+      setConsultations(updatedList);
+      setIsModalOpen(false);
+      setFormData({
+        date: new Date().toISOString().split('T')[0],
+        doctorName: '',
+        specialty: '',
+        reason: '',
+        notes: ''
+      });
+      return;
+    }
 
     try {
       await addDoc(collection(db, 'users', user.uid, 'consultations'), {
